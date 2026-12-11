@@ -655,12 +655,15 @@ const PERIODS = [
   { key: "year", label: "FY",   full: "FY total (YTD)", kind: "total" },
 ];
 const ALL_PERIODS = Object.fromEntries(PERIODS.map(p => [p.key, true]));
+// `id` matches PERIODS[].q for the quarters ("year" for the FY roll-up), so a
+// period can be mapped back to its group with `p.q || p.key`.
 const PERIOD_GROUPS = [
-  { title: "Q1 · Apr–Jun", keys: ["apr", "may", "jun", "q1"] },
-  { title: "Q2 · Jul–Sep", keys: ["jul", "aug", "sep", "q2"] },
-  { title: "Q3 · Oct–Dec", keys: ["oct", "nov", "dec", "q3"] },
-  { title: "Full year",    keys: ["year"] },
+  { id: "q1",   short: "Q1", span: "Apr–Jun", title: "Q1 · Apr–Jun", keys: ["apr", "may", "jun", "q1"] },
+  { id: "q2",   short: "Q2", span: "Jul–Sep", title: "Q2 · Jul–Sep", keys: ["jul", "aug", "sep", "q2"] },
+  { id: "q3",   short: "Q3", span: "Oct–Dec", title: "Q3 · Oct–Dec", keys: ["oct", "nov", "dec", "q3"] },
+  { id: "year", short: "FY", span: "YTD",     title: "Full year",    keys: ["year"] },
 ];
+const GROUP_BY_PERIOD = (p) => PERIOD_GROUPS.find(g => g.id === (p.q || p.key));
 
 function Dashboard() {
 const [theme, setTheme] = useState(() => localStorage.getItem("qd-theme") || "dark");
@@ -1615,6 +1618,32 @@ const quarterDropdown = quarterDetail
     const setPeriods = (pred) => setPeriodSel(Object.fromEntries(PERIODS.map(p => [p.key, pred(p)])));
     const togglePeriod = (k) => setPeriodSel(s => ({ ...s, [k]: !s[k] }));
 
+    // ── Quarter groups ──
+    // One button per quarter switches its three months AND the quarter total
+    // together, so a quarter leaves the table in one click instead of four.
+    // "mixed" means some of the group is showing; clicking then fills it in.
+    const groupState = (g) => {
+      const on = g.keys.filter(k => periodSel[k]).length;
+      return on === 0 ? "off" : on === g.keys.length ? "on" : "mixed";
+    };
+    const setGroup = (g, on) =>
+      setPeriodSel(s => { const next = { ...s }; g.keys.forEach(k => { next[k] = on; }); return next; });
+    const toggleGroup = (g) => setGroup(g, groupState(g) !== "on");
+
+    // Header spans: walk the visible periods and collapse each consecutive run
+    // of one group into a single cell. PERIODS is already in quarter order, so
+    // every run is contiguous.
+    const periodSpans = useMemo(() => {
+      const runs = [];
+      activePeriods.forEach(p => {
+        const g = GROUP_BY_PERIOD(p);
+        const last = runs[runs.length - 1];
+        if (last && last.group === g) last.count++;
+        else runs.push({ group: g, count: 1 });
+      });
+      return runs;
+    }, [activePeriods]);
+
     // Excel columns follow the picker: identity stays, period pairs come and go.
     const userExportCols = useMemo(() => [
       ...COLS_ACCOUNT_FULL.slice(0, 4),
@@ -2425,6 +2454,7 @@ const quarterDropdown = quarterDetail
                                 { label: "Totals only", pred: p => p.kind !== "month" },
                                 { label: "Q1", pred: p => p.q === "q1" },
                                 { label: "Q2", pred: p => p.q === "q2" },
+                                { label: "Q3", pred: p => p.q === "q3" },
                                 { label: "FY", pred: p => p.key === "year" },
                                 ].map(preset => (
                                 <button key={preset.label} onClick={() => setPeriods(preset.pred)}
@@ -2465,9 +2495,55 @@ const quarterDropdown = quarterDetail
                     </span>
                 </div>
 
+                {/* Quarter group toggles — show/hide a whole quarter's columns at once */}
+                <div className="no-print" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap",
+                    marginBottom: 14 }}>
+                    <span style={{ color: MUTED_C, fontSize: 10, fontWeight: 800, letterSpacing: 1.5,
+                        textTransform: "uppercase", marginRight: 2 }}>Quarter groups</span>
+                    {PERIOD_GROUPS.map(g => {
+                    const st = groupState(g);
+                    const on = st === "on", mixed = st === "mixed";
+                    return (
+                    <button key={g.id} onClick={() => toggleGroup(g)}
+                        title={on ? `Hide ${g.short} (${g.span})` : `Show ${g.short} (${g.span})`}
+                        style={{ display: "flex", alignItems: "center", gap: 7, padding: "7px 13px", borderRadius: 999,
+                            border: `1px solid ${on || mixed ? ACCENT : BORDER}`,
+                            background: on ? "var(--row-alt)" : "transparent",
+                            color: on || mixed ? ACCENT : MUTED_C, cursor: "pointer", outline: "none",
+                            fontFamily: "'DM Sans', sans-serif", fontSize: 11, fontWeight: 700 }}>
+                        <span style={{ width: 9, height: 9, borderRadius: 3, flexShrink: 0,
+                            border: `1px solid ${on || mixed ? ACCENT : MUTED_C}`,
+                            background: on ? ACCENT : mixed ? `${ACCENT}66` : "transparent" }} />
+                        <span>{g.short}</span>
+                        <span style={{ color: MUTED_C, fontWeight: 500 }}>{g.span}</span>
+                    </button>
+                    );
+                    })}
+                </div>
+
             <div style={{ background: CARD, borderRadius: 12, border: `1px solid ${BORDER}`, overflow: "auto" }}>
                     <table style={{ width: "100%" , borderCollapse: "collapse" , fontSize: 11 }}>
                         <thead>
+                            {/* Quarter band: one merged cell over each quarter's visible columns.
+                                Clicking it collapses that quarter out of the table. */}
+                            {periodSpans.length > 0 && (
+                            <tr style={{ background: "var(--panel)" }}>
+                                <th colSpan={5} style={{ borderBottom: `1px solid ${BORDER}` }} />
+                                {periodSpans.map((s, i) => (
+                                <th key={s.group.id} colSpan={s.count * 2}
+                                    onClick={() => setGroup(s.group, false)}
+                                    title={`Hide ${s.group.short} (${s.group.span})`}
+                                    style={{ padding: "7px 10px", textAlign: "center", whiteSpace: "nowrap",
+                                        cursor: "pointer", userSelect: "none", color: ACCENT,
+                                        fontSize: 10, fontWeight: 800, letterSpacing: 1.5, textTransform: "uppercase",
+                                        background: i % 2 === 0 ? "transparent" : "var(--row-alt)",
+                                        borderBottom: `1px solid ${BORDER}`,
+                                        borderLeft: `1px solid ${BORDER}` }}>
+                                    {s.group.short} · {s.group.span}
+                                </th>
+                                ))}
+                            </tr>
+                            )}
                             <tr style={{ background: "var(--panel)" , borderBottom: `1px solid ${BORDER}` }}>
                                 {["#", "Code", "Name", "Strategy", "Fund (Cr)"]
                                   .concat(activePeriods.flatMap(p => [`${p.label} P&L`, `${p.label} ROI`])).map(h => (
