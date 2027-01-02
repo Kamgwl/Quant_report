@@ -21,6 +21,7 @@ EXCEL_FILE  = "Quant Strategy(2026-27).xlsx"
 SHEET_Q1    = "FY-(26-27)Q1"   # Apr / May / Jun
 SHEET_Q2    = "FY-(26-27)Q2"   # Jul / Aug / Sep
 SHEET_Q3    = "FY-(26-27)Q3"   # Oct / Nov / Dec
+SHEET_Q4    = "FY-(26-27)Q4"   # Jan / Feb / Mar
 
 # Column positions (1-based). The Q1 and Q2 sheets share an identical layout;
 # only the three month columns mean different months (Apr-Jun vs Jul-Sep).
@@ -32,11 +33,11 @@ COL_NAME     = 2
 COL_STRATEGY = 4
 COL_SEGMENT  = 5
 COL_FUND     = 6
-COL_M1       = 7    # Apr (Q1)  /  Jul (Q2)  /  Oct (Q3)
+COL_M1       = 7    # Apr (Q1)  /  Jul (Q2)  /  Oct (Q3)  /  Jan (Q4)
 COL_M1_ROI   = 8
-COL_M2       = 9    # May (Q1)  /  Aug (Q2)  /  Nov (Q3)
+COL_M2       = 9    # May (Q1)  /  Aug (Q2)  /  Nov (Q3)  /  Feb (Q4)
 COL_M2_ROI   = 10
-COL_M3       = 11   # Jun (Q1)  /  Sep (Q2)  /  Dec (Q3)
+COL_M3       = 11   # Jun (Q1)  /  Sep (Q2)  /  Dec (Q3)  /  Mar (Q4)
 COL_M3_ROI   = 12
 
 DATA_START_ROW = 4   # row 3 is the header row; data from row 4
@@ -301,20 +302,24 @@ def extract_accounts(excel_path):
     q1 = read_quarter(wb[SHEET_Q1])
     q2 = read_quarter(wb[SHEET_Q2]) if SHEET_Q2 in wb.sheetnames else {}
     q3 = read_quarter(wb[SHEET_Q3]) if SHEET_Q3 in wb.sheetnames else {}
+    q4 = read_quarter(wb[SHEET_Q4]) if SHEET_Q4 in wb.sheetnames else {}
     print(f"    Q1 sheet: {len(q1)} accounts | Q2 sheet: {len(q2)} accounts"
-          f" | Q3 sheet: {len(q3)} accounts.")
+          f" | Q3 sheet: {len(q3)} accounts | Q4 sheet: {len(q4)} accounts.")
 
     n = repair_from_detail(wb, wb[SHEET_Q1], q1)
     if SHEET_Q2 in wb.sheetnames:
         n += repair_from_detail(wb, wb[SHEET_Q2], q2)
     if SHEET_Q3 in wb.sheetnames:
         n += repair_from_detail(wb, wb[SHEET_Q3], q3)
+    if SHEET_Q4 in wb.sheetnames:
+        n += repair_from_detail(wb, wb[SHEET_Q4], q4)
     print(f"    Reconciled {n} month value(s) against the detail sheets.")
 
     # Union of codes, Q1 order first, then any Q2/Q3-only codes appended.
     codes = list(q1.keys())
     codes += [c for c in q2 if c not in q1]
     codes += [c for c in q3 if c not in q1 and c not in q2]
+    codes += [c for c in q4 if c not in q1 and c not in q2 and c not in q3]
     EMPTY = {"m1": 0, "m1_roi": 0.0, "m2": 0, "m2_roi": 0.0, "m3": 0, "m3_roi": 0.0}
 
     accounts = []
@@ -322,8 +327,9 @@ def extract_accounts(excel_path):
         a1  = q1.get(code, EMPTY)
         a2  = q2.get(code, EMPTY)
         a3  = q3.get(code, EMPTY)
+        a4  = q4.get(code, EMPTY)
         # identity/fund from the earliest quarter that carries the account
-        ident = q1.get(code) or q2.get(code) or q3.get(code)
+        ident = q1.get(code) or q2.get(code) or q3.get(code) or q4.get(code)
 
         raw_name  = ident["name"]
         raw_strat = ident["strategy"]
@@ -362,10 +368,14 @@ def extract_accounts(excel_path):
             "oct": a3["m1"], "oct_roi": round(a3["m1_roi"], 4),
             "nov": a3["m2"], "nov_roi": round(a3["m2_roi"], 4),
             "dec": a3["m3"], "dec_roi": round(a3["m3_roi"], 4),
+            # Q4 months
+            "jan": a4["m1"], "jan_roi": round(a4["m1_roi"], 4),
+            "feb": a4["m2"], "feb_roi": round(a4["m2_roi"], 4),
+            "mar": a4["m3"], "mar_roi": round(a4["m3_roi"], 4),
             "is_deepesh": is_deepesh,
         })
 
-    print(f"    Merged {len(accounts)} accounts (Q1 + Q2 + Q3).")
+    print(f"    Merged {len(accounts)} accounts (Q1 + Q2 + Q3 + Q4).")
     return accounts
 
 # ── JS RAW ARRAY BUILDER ──────────────────────────────────────────────────────
@@ -395,7 +405,10 @@ def build_raw_js(accounts):
             f'sep:{acc["sep"]}, sep_roi:{fmt_num(acc["sep_roi"])}, '
             f'oct:{acc["oct"]}, oct_roi:{fmt_num(acc["oct_roi"])}, '
             f'nov:{acc["nov"]}, nov_roi:{fmt_num(acc["nov_roi"])}, '
-            f'dec:{acc["dec"]}, dec_roi:{fmt_num(acc["dec_roi"])} }}{comma}'
+            f'dec:{acc["dec"]}, dec_roi:{fmt_num(acc["dec_roi"])}, '
+            f'jan:{acc["jan"]}, jan_roi:{fmt_num(acc["jan_roi"])}, '
+            f'feb:{acc["feb"]}, feb_roi:{fmt_num(acc["feb_roi"])}, '
+            f'mar:{acc["mar"]}, mar_roi:{fmt_num(acc["mar_roi"])} }}{comma}'
         )
         lines.append(line)
 
@@ -482,8 +495,10 @@ def main():
     total_oct, total_nov, total_dec = tot("oct"), tot("nov"), tot("dec")
     total_q1 = total_apr + total_may + total_jun
     total_q2 = total_jul + total_aug + total_sep
+    total_jan, total_feb, total_mar = tot("jan"), tot("feb"), tot("mar")
     total_q3 = total_oct + total_nov + total_dec
-    total_fy = total_q1 + total_q2 + total_q3
+    total_q4 = total_jan + total_feb + total_mar
+    total_fy = total_q1 + total_q2 + total_q3 + total_q4
 
     print(f"\n[4/4] Done -- {updated} file(s) updated.  {len(accounts)} accounts.")
     print(f"      Apr P&L: Rs. {total_apr:>14,.0f}")
@@ -500,6 +515,11 @@ def main():
     print(f"      Nov P&L: Rs. {total_nov:>14,.0f}")
     print(f"      Dec P&L: Rs. {total_dec:>14,.0f}")
     print(f"      Q3  P&L: Rs. {total_q3:>14,.0f}")
+    print(f"      ---")
+    print(f"      Jan P&L: Rs. {total_jan:>14,.0f}")
+    print(f"      Feb P&L: Rs. {total_feb:>14,.0f}")
+    print(f"      Mar P&L: Rs. {total_mar:>14,.0f}")
+    print(f"      Q4  P&L: Rs. {total_q4:>14,.0f}")
     print(f"      ===")
     print(f"      FY  P&L: Rs. {total_fy:>14,.0f}")
 

@@ -36,24 +36,30 @@ const sep_roi = (r.sep_roi || 0) / 100;
 const oct_roi = (r.oct_roi || 0) / 100;
 const nov_roi = (r.nov_roi || 0) / 100;
 const dec_roi = (r.dec_roi || 0) / 100;
+const jan_roi = (r.jan_roi || 0) / 100;
+const feb_roi = (r.feb_roi || 0) / 100;
+const mar_roi = (r.mar_roi || 0) / 100;
 const jul = r.jul || 0, aug = r.aug || 0, sep = r.sep || 0;
 const oct = r.oct || 0, nov = r.nov || 0, dec = r.dec || 0;
+const jan = r.jan || 0, feb = r.feb || 0, mar = r.mar || 0;
 const q1 = r.apr + r.may + r.jun;
 const q1_roi = apr_roi + may_roi + jun_roi;
 const q2 = jul + aug + sep;
 const q2_roi = jul_roi + aug_roi + sep_roi;
 const q3 = oct + nov + dec;
 const q3_roi = oct_roi + nov_roi + dec_roi;
-// Yearly (FY) = sum of all quarters available so far (Q1 + Q2 + Q3). Add q4
-// here when that sheet arrives.
-const year = q1 + q2 + q3;
-const year_roi = q1_roi + q2_roi + q3_roi;
+const q4 = jan + feb + mar;
+const q4_roi = jan_roi + feb_roi + mar_roi;
+// Yearly (FY) = every quarter of the year. All four sheets now exist.
+const year = q1 + q2 + q3 + q4;
+const year_roi = q1_roi + q2_roi + q3_roi + q4_roi;
 const ann_roi = q1_roi * ANN_FACTOR;   // annualized off the completed Q1 run-rate
 const ann_pnl = q1 * ANN_FACTOR;
 const strategy = (r.strategy || "").trim().toUpperCase();
 return { ...r, strategy, apr_roi, may_roi, jun_roi, jul, aug, sep, jul_roi, aug_roi, sep_roi,
   oct, nov, dec, oct_roi, nov_roi, dec_roi,
-  q1, q1_roi, q2, q2_roi, q3, q3_roi, year, year_roi, ann_roi, ann_pnl, isCash: isCashStrategy({ ...r, strategy }) };
+  jan, feb, mar, jan_roi, feb_roi, mar_roi,
+  q1, q1_roi, q2, q2_roi, q3, q3_roi, q4, q4_roi, year, year_roi, ann_roi, ann_pnl, isCash: isCashStrategy({ ...r, strategy }) };
 }
 
 const DATA_ALL = RAW.map(enrichRow);
@@ -68,8 +74,8 @@ const MONTHS = [
 ];
 
 // Every FY month we hold data for, in calendar order. `cal` is the JS month
-// index (0=Jan) used to pick the "current month" KPI tile. Extend with Jan–Mar
-// when those sheets arrive.
+// index (0=Jan) used to pick the "current month" KPI tile. Jan–Mar belong to
+// the NEXT calendar year, so their `cal` wraps round to 0–2.
 const FY_MONTHS = [
 { key: "apr", label: "April",     short: "Apr", cal: 3, q: "q1" },
 { key: "may", label: "May",       short: "May", cal: 4, q: "q1" },
@@ -80,6 +86,9 @@ const FY_MONTHS = [
 { key: "oct", label: "October",   short: "Oct", cal: 9,  q: "q3" },
 { key: "nov", label: "November",  short: "Nov", cal: 10, q: "q3" },
 { key: "dec", label: "December",  short: "Dec", cal: 11, q: "q3" },
+{ key: "jan", label: "January",   short: "Jan", cal: 0,  q: "q4" },
+{ key: "feb", label: "February",  short: "Feb", cal: 1,  q: "q4" },
+{ key: "mar", label: "March",     short: "Mar", cal: 2,  q: "q4" },
 ];
 
 // Quarter tiles in the KPI row. Clicking one opens the monthly-split popup.
@@ -88,9 +97,10 @@ const QUARTERS = [
 { id: "q1", label: "Q1", span: "Apr–Jun", months: ["apr", "may", "jun"] },
 { id: "q2", label: "Q2", span: "Jul–Sep", months: ["jul", "aug", "sep"] },
 { id: "q3", label: "Q3", span: "Oct–Dec", months: ["oct", "nov", "dec"] },
+{ id: "q4", label: "Q4", span: "Jan–Mar", months: ["jan", "feb", "mar"] },
 ];
 const QUARTER_BY_ID = { ...Object.fromEntries(QUARTERS.map(q => [q.id, q])),
-fy: { id: "fy", label: "FY (YTD)", span: "Apr–Dec", months: FY_MONTHS.map(m => m.key) } };
+fy: { id: "fy", label: "FY (YTD)", span: "Apr–Mar", months: FY_MONTHS.map(m => m.key) } };
 
 // Per-month roll-up for any set of accounts. ROI uses the population's own fund
 // as the denominator, so the same helper serves the F&O row and the Cash tab.
@@ -348,6 +358,14 @@ const EXPORT_COLUMNS = [
   { key: "dec_roi", label: "December ROI", align: "right", numFmt: "+0.00%;-0.00%;0.00%", colorCode: true },
   { key: "q3", label: "Q3 Net P&L", align: "right", numFmt: "+₹#,##,##0;-₹#,##,##0;\"—\"", colorCode: true },
   { key: "q3_roi", label: "Q3 Net ROI", align: "right", numFmt: "+0.00%;-0.00%;0.00%", colorCode: true },
+  { key: "jan", label: "January P&L", align: "right", numFmt: "+₹#,##,##0;-₹#,##,##0;\"—\"", colorCode: true },
+  { key: "jan_roi", label: "January ROI", align: "right", numFmt: "+0.00%;-0.00%;0.00%", colorCode: true },
+  { key: "feb", label: "February P&L", align: "right", numFmt: "+₹#,##,##0;-₹#,##,##0;\"—\"", colorCode: true },
+  { key: "feb_roi", label: "February ROI", align: "right", numFmt: "+0.00%;-0.00%;0.00%", colorCode: true },
+  { key: "mar", label: "March P&L", align: "right", numFmt: "+₹#,##,##0;-₹#,##,##0;\"—\"", colorCode: true },
+  { key: "mar_roi", label: "March ROI", align: "right", numFmt: "+0.00%;-0.00%;0.00%", colorCode: true },
+  { key: "q4", label: "Q4 Net P&L", align: "right", numFmt: "+₹#,##,##0;-₹#,##,##0;\"—\"", colorCode: true },
+  { key: "q4_roi", label: "Q4 Net ROI", align: "right", numFmt: "+0.00%;-0.00%;0.00%", colorCode: true },
   { key: "year", label: "FY P&L (YTD)", align: "right", numFmt: "+₹#,##,##0;-₹#,##,##0;\"—\"", colorCode: true },
   { key: "year_roi", label: "FY ROI (YTD)", align: "right", numFmt: "+0.00%;-0.00%;0.00%", colorCode: true },
   { key: "ann_pnl", label: "Ann. P&L (Projected)", align: "right", numFmt: "+₹#,##,##0;-₹#,##,##0;\"—\"", colorCode: true },
@@ -389,6 +407,14 @@ const COLS_ACCOUNT_FULL = [
   { key: "dec_roi", label: "Dec ROI", align: "right", numFmt: ROI_FMT, colorCode: true },
   { key: "q3", label: "Q3 P&L", align: "right", numFmt: PNL_FMT, colorCode: true },
   { key: "q3_roi", label: "Q3 ROI", align: "right", numFmt: ROI_FMT, colorCode: true },
+  { key: "jan", label: "Jan P&L", align: "right", numFmt: PNL_FMT, colorCode: true },
+  { key: "jan_roi", label: "Jan ROI", align: "right", numFmt: ROI_FMT, colorCode: true },
+  { key: "feb", label: "Feb P&L", align: "right", numFmt: PNL_FMT, colorCode: true },
+  { key: "feb_roi", label: "Feb ROI", align: "right", numFmt: ROI_FMT, colorCode: true },
+  { key: "mar", label: "Mar P&L", align: "right", numFmt: PNL_FMT, colorCode: true },
+  { key: "mar_roi", label: "Mar ROI", align: "right", numFmt: ROI_FMT, colorCode: true },
+  { key: "q4", label: "Q4 P&L", align: "right", numFmt: PNL_FMT, colorCode: true },
+  { key: "q4_roi", label: "Q4 ROI", align: "right", numFmt: ROI_FMT, colorCode: true },
   { key: "year", label: "FY P&L", align: "right", numFmt: PNL_FMT, colorCode: true },
   { key: "year_roi", label: "FY ROI", align: "right", numFmt: ROI_FMT, colorCode: true },
 ];
@@ -403,7 +429,8 @@ const COLS_STRATEGY = [
 ];
 
 const MONTH_LABEL = { apr:"April", may:"May", jun:"June", q1:"Q1", jul:"July", aug:"Aug", sep:"Sep", q2:"Q2",
-  oct:"Oct", nov:"Nov", dec:"Dec", q3:"Q3", year:"FY" };
+  oct:"Oct", nov:"Nov", dec:"Dec", q3:"Q3",
+  jan:"Jan", feb:"Feb", mar:"Mar", q4:"Q4", year:"FY" };
 
 // ASCII-only PDF formatters — jsPDF's standard fonts are Latin-1, so the ₹ glyph
 // (and any non-Latin char) corrupts the cell. Use "Rs" instead.
@@ -437,6 +464,10 @@ const PERIODS = [
   { key: "nov",  label: "Nov",  full: "November",      kind: "month",   q: "q3" },
   { key: "dec",  label: "Dec",  full: "December",      kind: "month",   q: "q3" },
   { key: "q3",   label: "Q3",   full: "Q3 total",      kind: "quarter", q: "q3" },
+  { key: "jan",  label: "Jan",  full: "January",       kind: "month",   q: "q4" },
+  { key: "feb",  label: "Feb",  full: "February",      kind: "month",   q: "q4" },
+  { key: "mar",  label: "Mar",  full: "March",         kind: "month",   q: "q4" },
+  { key: "q4",   label: "Q4",   full: "Q4 total",      kind: "quarter", q: "q4" },
   { key: "year", label: "FY",   full: "FY total (YTD)", kind: "total" },
 ];
 const ALL_PERIODS = Object.fromEntries(PERIODS.map(p => [p.key, true]));
@@ -446,6 +477,7 @@ const PERIOD_GROUPS = [
   { id: "q1",   short: "Q1", span: "Apr–Jun", title: "Q1 · Apr–Jun", keys: ["apr", "may", "jun", "q1"] },
   { id: "q2",   short: "Q2", span: "Jul–Sep", title: "Q2 · Jul–Sep", keys: ["jul", "aug", "sep", "q2"] },
   { id: "q3",   short: "Q3", span: "Oct–Dec", title: "Q3 · Oct–Dec", keys: ["oct", "nov", "dec", "q3"] },
+  { id: "q4",   short: "Q4", span: "Jan–Mar", title: "Q4 · Jan–Mar", keys: ["jan", "feb", "mar", "q4"] },
   { id: "year", short: "FY", span: "YTD",     title: "Full year",    keys: ["year"] },
 ];
 const GROUP_BY_PERIOD = (p) => PERIOD_GROUPS.find(g => g.id === (p.q || p.key));
@@ -576,6 +608,14 @@ const [selectedCols, setSelectedCols] = useState({
   dec_roi: true,
   q3: true,
   q3_roi: true,
+  jan: true,
+  jan_roi: true,
+  feb: true,
+  feb_roi: true,
+  mar: true,
+  mar_roi: true,
+  q4: true,
+  q4_roi: true,
   year: true,
   year_roi: true,
   ann_pnl: true,
@@ -744,6 +784,7 @@ const exportAccountReport = async (r, sel) => {
     // Counted off the account itself — a period filter must not change the fact.
     const q2Traded = FY_MONTHS.filter(m => m.q === "q2" && ((r[m.key] || 0) !== 0 || (r[m.key + "_roi"] || 0) !== 0)).length;
     const q3Traded = FY_MONTHS.filter(m => m.q === "q3" && ((r[m.key] || 0) !== 0 || (r[m.key + "_roi"] || 0) !== 0)).length;
+    const q4Traded = FY_MONTHS.filter(m => m.q === "q4" && ((r[m.key] || 0) !== 0 || (r[m.key + "_roi"] || 0) !== 0)).length;
 
     let R = 1;
     ws.getRow(R).height = 6; R++;
@@ -789,6 +830,11 @@ const exportAccountReport = async (r, sel) => {
       figure("Q3 Net P&L  (Oct–Dec, YTD)", r.q3, { numFmt: PNL_FMT, ...pnlTone(r.q3) },
         `${q3Traded} of 3 months traded so far`);
       figure("Q3 ROI  (YTD)", r.q3_roi, { numFmt: ROI_FMT, ...pnlTone(r.q3_roi) }, "");
+    }
+    if (on("q4")) {
+      figure("Q4 Net P&L  (Jan–Mar, YTD)", r.q4, { numFmt: PNL_FMT, ...pnlTone(r.q4) },
+        `${q4Traded} of 3 months traded so far`);
+      figure("Q4 ROI  (YTD)", r.q4_roi, { numFmt: ROI_FMT, ...pnlTone(r.q4_roi) }, "");
     }
     if (on("year")) {
       figure("FY Net P&L  (YTD)", r.year, { numFmt: PNL_FMT, bold: true, ...pnlTone(r.year) },
@@ -852,18 +898,20 @@ const exportAccountReport = async (r, sel) => {
       if (m.q === "q1" && (!next || next.q !== "q1") && on("q1")) totalRow("Q1 Total  (Apr–Jun)", r.q1, r.q1_roi, "FFEFF4FA");
       if (m.q === "q2" && (!next || next.q !== "q2") && on("q2")) totalRow("Q2 Total  (Jul–Sep)", r.q2, r.q2_roi, "FFEFF4FA");
       if (m.q === "q3" && (!next || next.q !== "q3") && on("q3")) totalRow("Q3 Total  (Oct–Dec)", r.q3, r.q3_roi, "FFEFF4FA");
+      if (m.q === "q4" && (!next || next.q !== "q4") && on("q4")) totalRow("Q4 Total  (Jan–Mar)", r.q4, r.q4_roi, "FFEFF4FA");
     });
     // Quarter totals still belong in the sheet when no month rows were selected.
     if (!months.length) {
       if (on("q1")) totalRow("Q1 Total  (Apr–Jun)", r.q1, r.q1_roi, "FFEFF4FA");
       if (on("q2")) totalRow("Q2 Total  (Jul–Sep)", r.q2, r.q2_roi, "FFEFF4FA");
       if (on("q3")) totalRow("Q3 Total  (Oct–Dec)", r.q3, r.q3_roi, "FFEFF4FA");
+      if (on("q4")) totalRow("Q4 Total  (Jan–Mar)", r.q4, r.q4_roi, "FFEFF4FA");
     }
     if (on("year")) totalRow("FY TOTAL  (YTD)", r.year, r.year_roi, "FFE3ECF7");
     R++;
 
     band(R, 2, 6, (allMonthsOn ? "" : "Cumulative runs over the periods shown, not the full year.  ·  ") +
-      "Generated from the Quant Strategy dashboard  ·  Figures are net, as recorded in the source workbook  ·  Q4 pending",
+      "Generated from the Quant Strategy dashboard  ·  Figures are net, as recorded in the source workbook  ·  FY 2026-27 Apr-Mar",
       { size: 8, italic: true, fg: MUTED, indent: 1 });
 
     const buffer = await wb.xlsx.writeBuffer();
@@ -966,7 +1014,7 @@ const exportUserPdf = () => {
     doc.setTextColor(0, 229, 255); doc.setFont("helvetica", "bold"); doc.setFontSize(20);
     doc.text("Quant Strategy Dashboard", M, 42);
     doc.setFont("helvetica", "normal"); doc.setFontSize(11); doc.setTextColor(210, 220, 235);
-    doc.text("FY 2026-27   |   Q1 + Q2 + Q3 Performance Report   |   April - December 2026", M, 64);
+    doc.text("FY 2026-27   |   Full-Year Performance Report   |   April 2026 - March 2027", M, 64);
     doc.setFontSize(9); doc.setTextColor(150, 165, 185);
     doc.text("Generated " + new Date().toLocaleString("en-IN"), M, 82);
 
@@ -1167,7 +1215,7 @@ const buildPdfReport = async () => {
     doc.setTextColor(0, 229, 255); doc.setFont("helvetica", "bold"); doc.setFontSize(20);
     doc.text("Quant Strategy Dashboard", M, 42);
     doc.setFont("helvetica", "normal"); doc.setFontSize(11); doc.setTextColor(210, 220, 235);
-    doc.text("FY 2026-27   |   Q1 + Q2 + Q3 Performance Report   |   April - December 2026", M, 64);
+    doc.text("FY 2026-27   |   Full-Year Performance Report   |   April 2026 - March 2027", M, 64);
     doc.setFontSize(9); doc.setTextColor(150, 165, 185);
     doc.text("Generated " + new Date().toLocaleString("en-IN"), M, 82);
 
@@ -1182,7 +1230,7 @@ const buildPdfReport = async () => {
       doc.roundedRect(M, cursorY, CONTENT_W, heroH, 8, 8, "F");
       doc.setFillColor(hero[0], hero[1], hero[2]); doc.roundedRect(M, cursorY, 6, heroH, 3, 3, "F");
       doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(90, 105, 125);
-      doc.text("FY NET P&L  (YTD, Q1 + Q2 + Q3)", M + 22, cursorY + 22);
+      doc.text("FY NET P&L  (YTD, Q1 + Q2 + Q3 + Q4)", M + 22, cursorY + 22);
       doc.setFontSize(24); doc.setTextColor(hero[0], hero[1], hero[2]);
       doc.text(pnlStr(totals.fyPnL), M + 22, cursorY + 48);
       doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(70, 84, 104);
@@ -1196,10 +1244,11 @@ const buildPdfReport = async () => {
       const gapX = 16, gapY = 14, cardH = 62, cardW = (CONTENT_W - gapX) / 2;
       const cards = [
         ["Total AUM (Utilized)", fundStr(totals.totalFund), totals.count + " accounts", CYAN, NAVY],
-        ["FY ROI (YTD)", roiStr(totals.fyROI), "Q1 + Q2 + Q3 combined", CYAN, gr(totals.fyROI)],
+        ["FY ROI (YTD)", roiStr(totals.fyROI), "Q1 + Q2 + Q3 + Q4 combined", CYAN, gr(totals.fyROI)],
         ["Q1 Net P&L (Apr-Jun)", pnlStr(totals.q1PnL), "ROI " + roiStr(totals.q1ROI), gr(totals.q1PnL), gr(totals.q1PnL)],
         ["Q2 Net P&L (Jul-Sep)", pnlStr(totals.q2PnL), "ROI " + roiStr(totals.q2ROI), gr(totals.q2PnL), gr(totals.q2PnL)],
         ["Q3 Net P&L (Oct-Dec)", pnlStr(totals.q3PnL), "ROI " + roiStr(totals.q3ROI), gr(totals.q3PnL), gr(totals.q3PnL)],
+        ["Q4 Net P&L (Jan-Mar)", pnlStr(totals.q4PnL), "ROI " + roiStr(totals.q4ROI), gr(totals.q4PnL), gr(totals.q4PnL)],
       ];
       cards.forEach((c, i) => kpiCard(
         M + (i % 2) * (cardW + gapX), cursorY + Math.floor(i / 2) * (cardH + gapY),
@@ -1222,9 +1271,9 @@ const buildPdfReport = async () => {
       const fund = totals.totalFund, mroi = (p) => fund > 0 ? p / (fund * 1e7) : 0;
       const grM = (v) => (v >= 0 ? GREEN : RED);
       const cH = 56, rowGap = 12;
-      ensureSpace(50 + rowGap + 3 * (cH + rowGap) + 6);
+      ensureSpace(50 + rowGap + QUARTERS.length * (cH + rowGap) + 6);
       // Yearly P&L on top (full-width)
-      kpiCard(M, cursorY, CONTENT_W, 50, "FY (YTD) Net P&L  -  Q1 + Q2 + Q3",
+      kpiCard(M, cursorY, CONTENT_W, 50, "FY (YTD) Net P&L  -  Q1 + Q2 + Q3 + Q4",
         pnlStr(totals.fyPnL), "ROI " + roiStr(mroi(totals.fyPnL)), CYAN, grM(totals.fyPnL));
       cursorY += 50 + rowGap;
       // One row per quarter, four cards each (three months + the quarter total)
@@ -1235,7 +1284,8 @@ const buildPdfReport = async () => {
       drawRow([["April", totals.aprPnL], ["May", totals.mayPnL], ["June", totals.junPnL], ["Q1 Total", totals.q1PnL, true]], cursorY);
       drawRow([["July", totals.julPnL], ["August", totals.augPnL], ["September", totals.sepPnL], ["Q2 Total", totals.q2PnL, true]], cursorY + cH + rowGap);
       drawRow([["October", totals.octPnL], ["November", totals.novPnL], ["December", totals.decPnL], ["Q3 Total", totals.q3PnL, true]], cursorY + 2 * (cH + rowGap));
-      cursorY += 3 * (cH + rowGap) + 4;
+      drawRow([["January", totals.janPnL], ["February", totals.febPnL], ["March", totals.marPnL], ["Q4 Total", totals.q4PnL, true]], cursorY + 3 * (cH + rowGap));
+      cursorY += QUARTERS.length * (cH + rowGap) + 4;
     }
 
     if (printSel.quarterly) {
@@ -1320,13 +1370,19 @@ const totals = useMemo(() => {
   const sepPnL = normalSection.reduce((s, r) => s + r.sep, 0);
   const q2PnL = julPnL + augPnL + sepPnL;
   const q2ROI = totalFund > 0 ? q2PnL / (totalFund * 1e7) : 0;
-  // Q3 (Oct–Dec) and full-year-to-date (Q1 + Q2 + Q3)
+  // Q3 (Oct–Dec)
   const octPnL = normalSection.reduce((s, r) => s + r.oct, 0);
   const novPnL = normalSection.reduce((s, r) => s + r.nov, 0);
   const decPnL = normalSection.reduce((s, r) => s + r.dec, 0);
   const q3PnL = octPnL + novPnL + decPnL;
   const q3ROI = totalFund > 0 ? q3PnL / (totalFund * 1e7) : 0;
-  const fyPnL = q1PnL + q2PnL + q3PnL;
+  // Q4 (Jan–Mar) and full-year-to-date (Q1 + Q2 + Q3 + Q4)
+  const janPnL = normalSection.reduce((s, r) => s + r.jan, 0);
+  const febPnL = normalSection.reduce((s, r) => s + r.feb, 0);
+  const marPnL = normalSection.reduce((s, r) => s + r.mar, 0);
+  const q4PnL = janPnL + febPnL + marPnL;
+  const q4ROI = totalFund > 0 ? q4PnL / (totalFund * 1e7) : 0;
+  const fyPnL = q1PnL + q2PnL + q3PnL + q4PnL;
   const fyROI = totalFund > 0 ? fyPnL / (totalFund * 1e7) : 0;
   const winners = normalSection.filter(r => r.q1 > 0).length;
   const losers = normalSection.filter(r => r.q1 < 0).length;
@@ -1336,7 +1392,8 @@ const totals = useMemo(() => {
   const byMonth = monthAgg(normalSection, totalFund);
   return { totalFund, aprPnL, mayPnL, junPnL, q1PnL, q1ROI, annROI, annPnL,
     julPnL, augPnL, sepPnL, q2PnL, q2ROI,
-    octPnL, novPnL, decPnL, q3PnL, q3ROI, fyPnL, fyROI, winners, losers, count, byMonth };
+    octPnL, novPnL, decPnL, q3PnL, q3ROI,
+    janPnL, febPnL, marPnL, q4PnL, q4ROI, fyPnL, fyROI, winners, losers, count, byMonth };
 }, []);
 
 // Cash / ETF accounts sitting inside the headline totals (group 1 includes
@@ -1486,6 +1543,25 @@ const quarterDropdown = quarterDetail
         })
         .slice(-5).reverse(), [q3Ranked]);
 
+    // ── Best/Worst performers Q4 (F&O) ──
+    const q4Ranked = useMemo(() => [...DATA]
+    .filter(r => !r.isCash && r.q4 !== 0)
+    .sort((a, b) => b.q4_roi - a.q4_roi), []);
+
+    const q4Top5 = useMemo(() => q4Ranked
+        .filter(r => {
+            const n = r.name.toLowerCase();
+            return !n.includes("jinesh jain") && !n.includes("ramakar jha");
+        })
+        .slice(0, 5), [q4Ranked]);
+
+    const q4Bot5 = useMemo(() => q4Ranked
+        .filter(r => {
+            const n = r.name.toLowerCase();
+            return !n.includes("jinesh jain") && !n.includes("ramakar jha");
+        })
+        .slice(-5).reverse(), [q4Ranked]);
+
     // ── Best/Worst performers Q1 (Cash) ──
     // Filtered on the full year, not Q1, so an account that only traded in
     // Jul–Sep still reaches the charts and the detail table.
@@ -1515,7 +1591,7 @@ const quarterDropdown = quarterDetail
     .map(s => ({ ...s, roi: s.fund > 0 ? (s.pnl / (s.fund * 1e7)) * 100 : 0 }));
     }, []);
 
-    // ── Monthly trend (Apr–Dec; later months appear once data lands) ──
+    // ── Monthly trend (Apr–Mar; later months appear once data lands) ──
     const roiOf = (p) => totals.totalFund > 0 ? p / (totals.totalFund * 1e7) : 0;
     const trendData = [
     { month: "Apr", pnl: totals.aprPnL, roi: roiOf(totals.aprPnL) },
@@ -1527,6 +1603,9 @@ const quarterDropdown = quarterDetail
     { month: "Oct", pnl: totals.octPnL, roi: roiOf(totals.octPnL) },
     { month: "Nov", pnl: totals.novPnL, roi: roiOf(totals.novPnL) },
     { month: "Dec", pnl: totals.decPnL, roi: roiOf(totals.decPnL) },
+    { month: "Jan", pnl: totals.janPnL, roi: roiOf(totals.janPnL) },
+    { month: "Feb", pnl: totals.febPnL, roi: roiOf(totals.febPnL) },
+    { month: "Mar", pnl: totals.marPnL, roi: roiOf(totals.marPnL) },
     ];
 
     // ROI trend. A month with nothing booked carries roi:null rather than 0 —
@@ -1633,8 +1712,8 @@ const quarterDropdown = quarterDetail
                         <div>
                             <h1 style={{ margin: 0, fontSize: 26, fontWeight: 800, letterSpacing: -0.5 }}>Quant Strategy
                                 Dashboard</h1>
-                            <div style={{ color: "var(--muted2)" , fontSize: 12, marginTop: 2 }}>FY 2026–27 · Q1 + Q2 + Q3
-                                Performance Report · April – September 2026</div>
+                            <div style={{ color: "var(--muted2)" , fontSize: 12, marginTop: 2 }}>FY 2026–27 · Q1 + Q2 + Q3 + Q4
+                                Performance Report · April 2026 – March 2027</div>
                         </div>
                     </div>
                 </div>
@@ -1724,7 +1803,11 @@ const quarterDropdown = quarterDetail
                     color={totals.q3PnL>= 0 ? POS : NEG}
                     onClick={printMode ? undefined : () => toggleQuarter("q3")} hint="Monthly split"
                     open={openQuarter === "q3"} dropdown={quarterDropdown} />
-                <StatCard label="FY Net P&L (YTD)" value={fmtSign(totals.fyPnL)} sub={`ROI ${fmtROI(totals.fyROI)} · Q1 + Q2 + Q3`}
+                <StatCard label="Q4 Net P&L" value={fmtSign(totals.q4PnL)} sub={`ROI ${fmtROI(totals.q4ROI)} · Jan–Mar`}
+                    color={totals.q4PnL>= 0 ? POS : NEG}
+                    onClick={printMode ? undefined : () => toggleQuarter("q4")} hint="Monthly split"
+                    open={openQuarter === "q4"} dropdown={quarterDropdown} />
+                <StatCard label="FY Net P&L (YTD)" value={fmtSign(totals.fyPnL)} sub={`ROI ${fmtROI(totals.fyROI)} · Q1 + Q2 + Q3 + Q4`}
                     color={totals.fyPnL>= 0 ? POS : NEG}
                     onClick={printMode ? undefined : () => toggleQuarter("fy")} hint="All months"
                     open={openQuarter === "fy"} dropdown={quarterDropdown} />
@@ -1855,6 +1938,8 @@ const quarterDropdown = quarterDetail
                     { id: "sep", label: "Sep" }, { id: "q2", label: "Q2 Total" },
                     { id: "oct", label: "Oct" }, { id: "nov", label: "Nov" },
                     { id: "dec", label: "Dec" }, { id: "q3", label: "Q3 Total" },
+                    { id: "jan", label: "Jan" }, { id: "feb", label: "Feb" },
+                    { id: "mar", label: "Mar" }, { id: "q4", label: "Q4 Total" },
                     { id: "year", label: "Yearly (FY)" }].map(m => (
                     <button key={m.id} onClick={()=> setSelectedMonth(m.id)} style={{
                         padding: "6px 16px", borderRadius: 6, border: `1px solid ${BORDER}`, cursor: "pointer",
@@ -2104,6 +2189,71 @@ const quarterDropdown = quarterDetail
                 </div>
                 )}
 
+                {/* Best vs Worst — Q4 */}
+                {sectionHead("Q4 Best / Worst Performers (Jan + Feb + Mar)")}
+                {q4Ranked.length === 0 ? (
+                    <div style={{ background: CARD, borderRadius: 12, padding: 20, border: `1px solid ${BORDER}`,
+                        color: MUTED_C, fontSize: 13, marginBottom: 28 }}>
+                        No Q4 trades booked yet — this will populate as January / February / March data is entered.
+                    </div>
+                ) : (
+                <div style={{ display: "grid" , gridTemplateColumns: "1fr 1fr" , gap: 24, marginBottom: 28 }}>
+                    {/* Q4 Top 5 */}
+                    <div style={{ background: CARD, borderRadius: 12, padding: 20, border: `1px solid ${BORDER}` }}>
+                        <div style={{ color: POS, fontSize: 12, fontWeight: 800, letterSpacing: 2, marginBottom: 14 }}>
+                            🏆 TOP 5 PERFORMERS — Q4 ROI</div>
+                        {q4Top5.map((r, i) => (
+                        <div key={r.code} style={{ display: "flex" , justifyContent: "space-between" ,
+                            alignItems: "center" , padding: "10px 0" , borderBottom: i < q4Top5.length - 1 ? `1px solid ${BORDER}`
+                            : "none" }}>
+                            <div style={{ display: "flex" , gap: 10, alignItems: "center" }}>
+                                <div style={{ width: 26, height: 26, borderRadius: "50%" , background: POS,
+                                    color: "#000" , fontWeight: 800, fontSize: 12, display: "flex" ,
+                                    alignItems: "center" , justifyContent: "center" }}>{i + 1}</div>
+                                <div>
+                                    <div style={{ fontWeight: 700, fontSize: 15, color: "var(--text)" }}>{r.name}</div>
+                                    <div style={{ color: MUTED2_C , fontSize: 11 }}>{r.strategy || "—"} · {fmtFund(r.fund)}
+                                    </div>
+                                </div>
+                            </div>
+                            <div style={{ textAlign: "right" }}>
+                                <div style={{ color: POS, fontWeight: 800, fontFamily: "'DM Mono', monospace" ,
+                                    fontSize: 14 }}>{fmtROI(r.q4_roi)}</div>
+                                <div style={{ color: MUTED_C , fontSize: 11 }}>{fmtSign(r.q4)}</div>
+                            </div>
+                        </div>
+                        ))}
+                    </div>
+
+                    {/* Q4 Bot 5 */}
+                    <div style={{ background: CARD, borderRadius: 12, padding: 20, border: `1px solid ${BORDER}` }}>
+                        <div style={{ color: NEG, fontSize: 12, fontWeight: 800, letterSpacing: 2, marginBottom: 14 }}>
+                            ⚠️ BOTTOM 5 PERFORMERS — Q4 ROI</div>
+                        {q4Bot5.map((r, i) => (
+                        <div key={r.code} style={{ display: "flex" , justifyContent: "space-between" ,
+                            alignItems: "center" , padding: "10px 0" , borderBottom: i < q4Bot5.length - 1 ? `1px solid ${BORDER}`
+                            : "none" }}>
+                            <div style={{ display: "flex" , gap: 10, alignItems: "center" }}>
+                                <div style={{ width: 26, height: 26, borderRadius: "50%" , background: NEG,
+                                    color: "#fff" , fontWeight: 800, fontSize: 12, display: "flex" ,
+                                    alignItems: "center" , justifyContent: "center" }}>{i + 1}</div>
+                                <div>
+                                    <div style={{ fontWeight: 700, fontSize: 15, color: "var(--text)" }}>{r.name}</div>
+                                    <div style={{ color: MUTED2_C , fontSize: 11 }}>{r.strategy || "—"} · {fmtFund(r.fund)}
+                                    </div>
+                                </div>
+                            </div>
+                            <div style={{ textAlign: "right" }}>
+                                <div style={{ color: NEG, fontWeight: 800, fontFamily: "'DM Mono', monospace" ,
+                                    fontSize: 14 }}>{fmtROI(r.q4_roi)}</div>
+                                <div style={{ color: MUTED_C , fontSize: 11 }}>{fmt(r.q4)}</div>
+                            </div>
+                        </div>
+                        ))}
+                    </div>
+                </div>
+                )}
+
                 {/* Full Q1 bar */}
                 {sectionHead("Full Q1 P&L & ROI — Best to Worst (F&O Only)")}
                 <div style={{ background: CARD, borderRadius: 12, padding: 20, border: `1px solid ${BORDER}` }}>
@@ -2236,6 +2386,7 @@ const quarterDropdown = quarterDetail
                                 { label: "Q1", pred: p => p.q === "q1" },
                                 { label: "Q2", pred: p => p.q === "q2" },
                                 { label: "Q3", pred: p => p.q === "q3" },
+                                { label: "Q4", pred: p => p.q === "q4" },
                                 { label: "FY", pred: p => p.key === "year" },
                                 ].map(preset => (
                                 <button key={preset.label} onClick={() => setPeriods(preset.pred)}
@@ -2475,7 +2626,8 @@ const quarterDropdown = quarterDetail
             const cashQ1 = QUARTERS[0].months.reduce((s, k) => s + cashByMonth[k].pnl, 0);
             const cashQ2 = QUARTERS[1].months.reduce((s, k) => s + cashByMonth[k].pnl, 0);
             const cashQ3 = QUARTERS[2].months.reduce((s, k) => s + cashByMonth[k].pnl, 0);
-            const cashFY = cashQ1 + cashQ2 + cashQ3;
+            const cashQ4 = QUARTERS[3].months.reduce((s, k) => s + cashByMonth[k].pnl, 0);
+            const cashFY = cashQ1 + cashQ2 + cashQ3 + cashQ4;
             const cashROI = (v) => cashTotalFund > 0 ? v / (cashTotalFund * 1e7) : 0;
             const cashMonth = latestMonth(cashByMonth);
             const cashDetail = buildQuarterDetail(openCashQuarter, cashByMonth, cashTotalFund);
@@ -2519,7 +2671,11 @@ const quarterDropdown = quarterDetail
                         color={cashQ3>= 0 ? POS : NEG}
                         onClick={printMode ? undefined : () => toggleCashQuarter("q3")} hint="Monthly split"
                         open={openCashQuarter === "q3"} dropdown={cashDropdown} />
-                    <StatCard label="FY Net P&L (YTD)" value={fmtSign(cashFY)} sub={`ROI ${fmtROI(cashROI(cashFY))} · Q1 + Q2 + Q3`}
+                    <StatCard label="Q4 Net P&L" value={fmtSign(cashQ4)} sub={`ROI ${fmtROI(cashROI(cashQ4))} · Jan–Mar`}
+                        color={cashQ4>= 0 ? POS : NEG}
+                        onClick={printMode ? undefined : () => toggleCashQuarter("q4")} hint="Monthly split"
+                        open={openCashQuarter === "q4"} dropdown={cashDropdown} />
+                    <StatCard label="FY Net P&L (YTD)" value={fmtSign(cashFY)} sub={`ROI ${fmtROI(cashROI(cashFY))} · Q1 + Q2 + Q3 + Q4`}
                         color={cashFY>= 0 ? POS : NEG}
                         onClick={printMode ? undefined : () => toggleCashQuarter("fy")} hint="All months"
                         open={openCashQuarter === "fy"} dropdown={cashDropdown} />
@@ -2975,7 +3131,7 @@ const quarterDropdown = quarterDetail
         )}
 
         <div style={{ textAlign: "center" , color: "var(--border)" , fontSize: 11, marginTop: 20 }}>
-            Quant Strategy FY 2026–27 · Data sourced from uploaded Excel · Q1 + Q2 (Apr–Sep) · Q3 (Oct–Dec) in progress · Q4 pending
+            Quant Strategy FY 2026–27 · Data sourced from uploaded Excel · Q1 + Q2 + Q3 (Apr–Dec) · Q4 (Jan–Mar) in progress
         </div>
     </div>
     );
